@@ -1,0 +1,72 @@
+name: producer-sandbox
+services:
+
+
+
+  fastapi:
+    image: tiangolo/uvicorn-gunicorn-fastapi:python3.11
+    container_name: producer-sandbox-fastapi
+    environment:
+      - MODULE_NAME=main
+      - VARIABLE_NAME=app
+      - PORT=8000
+      - DATABASE_URL=postgresql://devuser:devpass@producer-sandbox-postgres:5432/shipfreedev
+    volumes:
+      - ./fastapi_app:/app
+    ports:
+      - "8012:8000"
+
+
+  # --- Dev app and DB services ---
+  app:
+    container_name: producer-sandbox-app
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+    ports:
+      - "3400:3000"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://devuser:devpass@producer-sandbox-postgres:5432/shipfreedev
+      - HUSKY=0
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ./:/app
+      - /app/node_modules
+    depends_on:
+      producer-sandbox-postgres:
+        condition: service_healthy
+    command: sh -c "pnpm run db:setup && pnpm run dev"
+    networks:
+      - logging
+
+  producer-sandbox-postgres:
+    container_name: producer-sandbox-postgres
+    # DO NOT DELETE THIS IMAGE
+    # image: postgres:15-alpine
+    image: ankane/pgvector
+    environment:
+      - POSTGRES_USER=devuser
+      - POSTGRES_PASSWORD=devpass
+      - POSTGRES_DB=shipfreedev
+    ports:
+      - "4432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init/combined-init.sql:/docker-entrypoint-initdb.d/combined-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devuser -d shipfreedev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - logging
+      
+
+  
+volumes:
+  postgres_data:
+
+networks:
+  logging:
+    driver: bridge

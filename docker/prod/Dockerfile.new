@@ -1,0 +1,20 @@
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Install pnpm globally
+RUN npm install -g pnpm
+
+# Copy package files and install dependencies
+COPY package*.json pnpm-lock.yaml ./
+RUN pnpm install --prod
+
+# Copy the rest of the app
+COPY . .
+
+# Build your app (if using Next.js or similar)
+RUN pnpm run build
+
+EXPOSE 3000
+
+# Entrypoint is handled by docker-compose command

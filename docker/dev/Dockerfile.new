@@ -1,0 +1,17 @@
+FROM node:18-alpine
+WORKDIR /app
+
+# Install pnpm globally
+RUN npm install -g pnpm
+
+# Copy package files and install dependencies
+COPY package*.json pnpm-lock.yaml ./
+RUN pnpm install
+
+# Copy the rest of the app
+COPY . .
+
+EXPOSE 3000
+
+# Start the dev server (migrations/seeds handled by docker-compose command)
+CMD ["pnpm", "run", "dev"]
